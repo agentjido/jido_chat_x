@@ -12,4 +12,6 @@
 ## Webhooks and live tests
 
 - Treat X webhook CRC and POST signatures as required in live systems.
-- Live tests must stay opt-in with `RUN_LIVE_X_TESTS`.
+- Live tests must stay tagged `:live` and opt-in with `RUN_LIVE_X_TESTS`.
+- A live test that sends a DM must also require `RUN_LIVE_X_SEND_TESTS` and
+  `X_TEST_RECIPIENT_ID`.
