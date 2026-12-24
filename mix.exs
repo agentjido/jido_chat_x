@@ -2,6 +2,9 @@ defmodule Jido.Chat.X.MixProject do
   use Mix.Project
 
   @version "1.0.1"
+  # The last Jido Chat core commit before core absorbed this adapter. The core
+  # ecosystem workflow tests this package against the same commit.
+  @jido_chat_ref "c0e1cf36e3ae3ca205427f8aa992951458915425"
   @source_url "https://github.com/agentjido/jido_chat_x"
   @description "X/Twitter Direct Messages adapter package for Jido.Chat"
 
@@ -33,7 +36,7 @@ defmodule Jido.Chat.X.MixProject do
 
   defp deps do
     [
-      {:jido_chat, path: "../jido_chat"},
+      {:jido_chat, github: "agentjido/jido_chat", ref: @jido_chat_ref},
       {:xdk_elixir, "~> 1.0"},
       {:jason, "~> 1.4"},
       {:dotenvy, "~> 1.2"},
