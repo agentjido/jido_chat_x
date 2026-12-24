@@ -198,8 +198,7 @@ defmodule Jido.Chat.X.Adapter do
   def parse_event(%WebhookRequest{method: method} = request, _opts) do
     case {get_request?(method), dm_events(request.payload)} do
       {true, _events} -> {:ok, :noop}
-      {false, [event | _rest]} -> event_envelope(event, request)
-      {false, []} -> {:ok, :noop}
+      {false, events} -> first_event_envelope(events, request)
     end
   end
 
@@ -337,6 +336,23 @@ defmodule Jido.Chat.X.Adapter do
     })
   end
 
+  # X also delivers the subscribed account's own DMs. Skip them so handlers do
+  # not answer the bot's own messages.
+  defp first_event_envelope(events, %WebhookRequest{payload: payload} = request) do
+    case Enum.find(events, &(not self_authored?(&1, payload))) do
+      nil -> {:ok, :noop}
+      event -> event_envelope(event, request)
+    end
+  end
+
+  defp self_authored?(event, payload) when is_map(event) and is_map(payload) do
+    account_id = payload["for_user_id"]
+    sender_id = dm_context(event).sender_id
+    account_id not in [nil, ""] and to_string(sender_id) == to_string(account_id)
+  end
+
+  defp self_authored?(_event, _payload), do: false
+
   defp event_envelope(event, %WebhookRequest{} = request) do
     with {:ok, incoming} <-
            transform_incoming(%{"dm_event" => event, "payload" => request.payload}) do
@@ -357,15 +373,22 @@ defmodule Jido.Chat.X.Adapter do
   defp incoming_from_dm(event, payload) do
     context = dm_context(event)
     source_payload = payload["payload"] || payload
+    is_me = self_authored?(event, source_payload)
+
+    # An echo of the account's own DM belongs to the recipient's room.
+    counterpart_id =
+      if is_me,
+        do: get_in(event, ["message_create", "target", "recipient_id"]) || context.sender_id,
+        else: context.sender_id
 
     Incoming.new(%{
-      external_room_id: "conversation:#{context.conversation_id || context.sender_id}",
+      external_room_id: "conversation:#{context.conversation_id || counterpart_id}",
       external_thread_id: context.conversation_id && to_string(context.conversation_id),
       external_message_id: context.id && to_string(context.id),
       external_user_id: context.sender_id && to_string(context.sender_id),
       text: context.text,
       timestamp: context.timestamp,
-      author: author(context.sender_id),
+      author: author(context.sender_id, is_me),
       chat_type: :direct_message,
       raw: payload,
       media: media_from_event(event, source_payload),
@@ -576,10 +599,11 @@ defmodule Jido.Chat.X.Adapter do
   defp blank_to_nil(value) when is_binary(value), do: value
   defp blank_to_nil(value), do: to_string(value)
 
-  defp author(nil), do: nil
+  defp author(user_id, is_me \\ false)
+  defp author(nil, _is_me), do: nil
 
-  defp author(user_id),
-    do: Author.new(%{user_id: to_string(user_id), user_name: to_string(user_id)})
+  defp author(user_id, is_me),
+    do: Author.new(%{user_id: to_string(user_id), user_name: to_string(user_id), is_me: is_me})
 
   defp transport(opts), do: Keyword.get(opts, :transport, XdkClient)
   defp thread_id(room_id), do: "x:#{room_id}"

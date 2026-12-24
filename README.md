@@ -39,6 +39,7 @@ end
 - `fetch_messages/2` reads a numeric user id room from the participant history endpoint and a `conversation:` room from the conversation endpoint. It returns only message events.
 - `open_dm/2` returns the numeric user id as a sendable DM room.
 - Account Activity webhooks verify CRC and POST signatures, parse DM events, and route through `Jido.Chat.process_event/4`.
+- X also sends the subscribed account's own DMs. When the payload has `for_user_id`, those echoes get `author.is_me: true` and the recipient's room, and `parse_event/2` and `handle_webhook/3` skip them, so handlers do not answer the bot's own messages.
 
 X Direct Messages do not support message edits, reactions, modals, or ephemeral messages through this adapter.
 
