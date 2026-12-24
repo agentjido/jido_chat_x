@@ -4,7 +4,7 @@ Date: 2026-11-16 (America/Chicago).
 
 ## Scope
 
-The X `release/v3` branch is validated against Jido Chat core commit
+The X V3 line is validated against Jido Chat core commit
 `c0e1cf36`, the last core commit before core absorbed this adapter. The core
 `Chat ecosystem tests` workflow tests this package against the same commit.
 The core uses consolidated Jido V3. This is offline integration evidence. It is
@@ -21,8 +21,12 @@ The adapter keeps these V3 boundaries:
 
 ## Current migration changes
 
-- Pinned Jido Chat to core commit `c0e1cf36` so CI resolves the same core
-  without a sibling checkout.
+- Selected Jido Chat in `chat_dependency/0`: a local checkout from
+  `JIDO_CHAT_PATH`, core commit `c0e1cf36` in dev and test, and the
+  `~> 3.0.0-dev` Hex requirement in prod, so CI and the Hex package build both
+  resolve it.
+- Added the `fetch_participant_messages/2` Transport callback. Custom transports
+  must implement it to read user-id room history.
 - Removed the stale Jido Chat lock entry and selected the consolidated Jido V3
   commit required by the local core.
 - Replaced the removed client option helper with explicit Client config and
@@ -55,8 +59,8 @@ jido_chat_x
     └── jido (consolidated V3 source selected by Jido Chat)
 ```
 
-The adapter lock pins that Jido Chat commit. Package publication must later
-replace the Git source with the released Jido Chat V3 Hex constraint and
+The adapter lock pins that Jido Chat commit for dev and test. Package
+publication needs Jido Chat V3 on Hex to satisfy the prod requirement, and must
 repeat the same gates.
 
 ## Live evidence

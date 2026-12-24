@@ -2,8 +2,8 @@ defmodule Jido.Chat.X.MixProject do
   use Mix.Project
 
   @version "1.0.1"
-  # The last Jido Chat core commit before core absorbed this adapter. The core
-  # ecosystem workflow tests this package against the same commit.
+  # Jido Chat V3 before 257bb1b, which moved this adapter into jido_chat itself.
+  # The core ecosystem workflow tests this package against the same commit.
   @jido_chat_ref "c0e1cf36e3ae3ca205427f8aa992951458915425"
   @source_url "https://github.com/agentjido/jido_chat_x"
   @description "X/Twitter Direct Messages adapter package for Jido.Chat"
@@ -36,17 +36,31 @@ defmodule Jido.Chat.X.MixProject do
 
   defp deps do
     [
-      {:jido_chat, github: "agentjido/jido_chat", ref: @jido_chat_ref},
+      chat_dependency(),
       {:xdk_elixir, "~> 1.0"},
       {:jason, "~> 1.4"},
-      # The pinned core allows only MDEx 0.14, which has security advisories.
-      {:mdex, "~> 0.15.0", override: true},
+      # The pinned core asks for mdex ~> 0.14.2, which has security advisories.
+      {:mdex, "~> 0.15.0", only: [:dev, :test], override: true},
       {:dotenvy, "~> 1.2"},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:ex_doc, "~> 0.40.4", only: :dev, runtime: false},
       {:git_ops, "~> 2.9", only: :dev, runtime: false},
       {:plumbline, "1.0.0-rc.1", only: plumbline_envs(), runtime: false}
     ]
+  end
+
+  # Set JIDO_CHAT_PATH to develop against a local Jido Chat checkout.
+  defp chat_dependency do
+    case {Mix.env(), System.get_env("JIDO_CHAT_PATH")} do
+      {env, path} when env in [:dev, :test] and is_binary(path) and path != "" ->
+        {:jido_chat, path: Path.expand(path, __DIR__), override: true}
+
+      {env, _path} when env in [:dev, :test] ->
+        {:jido_chat, github: "agentjido/jido_chat", ref: @jido_chat_ref, override: true}
+
+      _ ->
+        {:jido_chat, "~> 3.0.0-dev"}
+    end
   end
 
   # Plumbline requires Elixir 1.20. Keep the dependency in the lock on older versions.

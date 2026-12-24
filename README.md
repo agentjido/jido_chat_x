@@ -26,7 +26,7 @@ def deps do
   [
     {:jido_chat,
      github: "agentjido/jido_chat", ref: "c0e1cf36e3ae3ca205427f8aa992951458915425"},
-    {:jido_chat_x, github: "agentjido/jido_chat_x", branch: "release/v3"}
+    {:jido_chat_x, github: "agentjido/jido_chat_x"}
   ]
 end
 ```
@@ -76,6 +76,15 @@ Sending and history requests use the participant endpoints for a user id and
 the conversation endpoints for a `conversation:` room. Inbound messages use the
 conversation form when X includes a conversation id and the sender's user id
 otherwise.
+
+## Custom transports
+
+A custom `Jido.Chat.X.Transport` must implement every callback. Version 3
+adds `fetch_participant_messages/2`, which reads the history of a user-id room
+(X `GET /2/dm_conversations/with/:participant_id/dm_events`). It takes the
+participant id and the same options as `fetch_conversation_messages/2`,
+including `:cursor` and `:limit`, and returns `{:ok, page}` or
+`{:error, reason}`.
 
 ## Typed operations
 
