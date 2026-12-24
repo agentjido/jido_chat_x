@@ -64,6 +64,25 @@ defmodule Jido.Chat.X.AdapterTest do
          }}
   end
 
+  defmodule HistoryTransport do
+    @behaviour Jido.Chat.X.Transport
+
+    def send_dm(_participant_id, _text, _opts), do: {:error, :unused}
+    def send_conversation_message(_conversation_id, _text, _opts), do: {:error, :unused}
+    def delete_dm_event(_event_id, _opts), do: {:error, :unused}
+    def fetch_dm_event(_event_id, _opts), do: {:error, :unused}
+
+    def fetch_conversation_messages(conversation_id, opts) do
+      send(self(), {:x_fetch_conversation_messages, conversation_id})
+      {:ok, Keyword.fetch!(opts, :page)}
+    end
+
+    def fetch_participant_messages(participant_id, opts) do
+      send(self(), {:x_fetch_participant_messages, participant_id})
+      {:ok, Keyword.fetch!(opts, :page)}
+    end
+  end
+
   test "declares a valid capability matrix" do
     assert :ok = ChatAdapter.validate_capabilities(Adapter)
   end
@@ -137,6 +156,61 @@ defmodule Jido.Chat.X.AdapterTest do
 
     assert fetched.external_message_id == "evt1"
     assert fetched.text == "hello"
+  end
+
+  test "reads user-id room history from the participant endpoint" do
+    page = %{"data" => [dm_event("evt1", "hello")], "meta" => %{"result_count" => 1}}
+    {:ok, room_id} = Adapter.open_dm(123)
+
+    assert {:ok, history} =
+             Adapter.fetch_messages(room_id, transport: HistoryTransport, page: page)
+
+    assert [%{external_message_id: "evt1", text: "hello"}] = history.messages
+    assert_received {:x_fetch_participant_messages, "123"}
+    refute_received {:x_fetch_conversation_messages, _}
+
+    assert {:ok, _} =
+             Adapter.fetch_messages("conversation:123-999",
+               transport: HistoryTransport,
+               page: page
+             )
+
+    assert_received {:x_fetch_conversation_messages, "123-999"}
+  end
+
+  test "keeps the conversation endpoint for transports without participant history" do
+    assert {:ok, history} = Adapter.fetch_messages("123", transport: FakeTransport)
+    assert [%{external_message_id: "evt1"}] = history.messages
+  end
+
+  test "returns an empty page when X omits the data field" do
+    page = %{"meta" => %{"result_count" => 0}}
+
+    assert {:ok, history} =
+             Adapter.fetch_messages("conversation:123-999",
+               transport: HistoryTransport,
+               page: page
+             )
+
+    assert history.messages == []
+  end
+
+  test "skips participant join and leave events in history" do
+    page = %{
+      "data" => [
+        %{"id" => "j1", "event_type" => "ParticipantsJoin", "dm_conversation_id" => "123-999"},
+        Map.put(dm_event("evt1", "hello"), "event_type", "MessageCreate"),
+        %{"id" => "l1", "event_type" => "ParticipantsLeave", "dm_conversation_id" => "123-999"}
+      ]
+    }
+
+    assert {:ok, history} =
+             Adapter.fetch_messages("conversation:123-999",
+               transport: HistoryTransport,
+               page: page
+             )
+
+    assert [%{external_message_id: "evt1", text: "hello"}] = history.messages
   end
 
   test "opens a user id as a DM room" do
@@ -343,6 +417,10 @@ defmodule Jido.Chat.X.AdapterTest do
         }
       }
     }
+  end
+
+  defp dm_event(id, text) do
+    %{"id" => id, "text" => text, "sender_id" => "123", "dm_conversation_id" => "123-999"}
   end
 
   defp v2_payload do

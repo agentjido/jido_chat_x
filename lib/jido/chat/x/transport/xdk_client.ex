@@ -51,6 +51,15 @@ defmodule Jido.Chat.X.Transport.XdkClient do
       {:error, :xdk_dm_endpoint_missing}
   end
 
+  @impl true
+  def fetch_participant_messages(participant_id, opts) do
+    client = client!(opts)
+    Xdk.DirectMessages.get_events_by_participant_id(client, participant_id, opts)
+  rescue
+    UndefinedFunctionError ->
+      {:error, :xdk_dm_endpoint_missing}
+  end
+
   defp client!(opts) do
     Keyword.get(opts, :xdk_client) ||
       Keyword.get(opts, :client) ||

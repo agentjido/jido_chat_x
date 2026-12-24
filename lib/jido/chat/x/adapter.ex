@@ -129,14 +129,11 @@ defmodule Jido.Chat.X.Adapter do
 
   @impl true
   def fetch_messages(room_id, opts \\ []) do
-    conversation_id = String.replace_prefix(to_string(room_id), "conversation:", "")
-
-    with {:ok, raw} <- transport(opts).fetch_conversation_messages(conversation_id, opts) do
-      events = raw["data"] || raw[:data] || raw
-
+    with {:ok, raw} <- fetch_history(transport(opts), to_string(room_id), opts) do
       messages =
-        events
-        |> List.wrap()
+        raw
+        |> history_events()
+        |> Enum.reject(&non_message_event?/1)
         |> Enum.map(&message_from_event(&1, room_id, raw))
 
       {:ok, MessagePage.new(%{messages: messages, metadata: %{"raw" => raw}})}
@@ -224,6 +221,38 @@ defmodule Jido.Chat.X.Adapter do
     do: WebhookResponse.error(400, inspect(reason))
 
   def format_webhook_response(_, _opts), do: WebhookResponse.accepted()
+
+  # A user-id room reads the participant endpoint. Custom transports written
+  # before fetch_participant_messages/2 keep the conversation endpoint.
+  defp fetch_history(transport, "conversation:" <> conversation_id, opts),
+    do: transport.fetch_conversation_messages(conversation_id, opts)
+
+  defp fetch_history(transport, participant_id, opts) do
+    if Code.ensure_loaded?(transport) and
+         function_exported?(transport, :fetch_participant_messages, 2) do
+      transport.fetch_participant_messages(participant_id, opts)
+    else
+      transport.fetch_conversation_messages(participant_id, opts)
+    end
+  end
+
+  # X omits "data" from an empty page and returns only "meta".
+  defp history_events(raw) when is_list(raw), do: raw
+
+  defp history_events(raw) when is_map(raw) do
+    case raw["data"] || raw[:data] do
+      nil -> if is_map(raw["meta"] || raw[:meta]), do: [], else: [raw]
+      events -> List.wrap(events)
+    end
+  end
+
+  defp history_events(raw), do: List.wrap(raw)
+
+  # History also lists ParticipantsJoin and ParticipantsLeave events.
+  defp non_message_event?(%{"event_type" => type}) when is_binary(type),
+    do: type != "MessageCreate"
+
+  defp non_message_event?(_event), do: false
 
   defp send_text(room_id, text, opts) do
     if conversation_room_id?(room_id) do
