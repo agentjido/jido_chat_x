@@ -39,6 +39,8 @@ defmodule Jido.Chat.X.MixProject do
       {:jido_chat, github: "agentjido/jido_chat", ref: @jido_chat_ref},
       {:xdk_elixir, "~> 1.0"},
       {:jason, "~> 1.4"},
+      # The pinned core allows only MDEx 0.14, which has security advisories.
+      {:mdex, "~> 0.15.0", override: true},
       {:dotenvy, "~> 1.2"},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:ex_doc, "~> 0.40.4", only: :dev, runtime: false},
