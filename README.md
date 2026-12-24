@@ -36,6 +36,7 @@ end
 - `send_file/3` supports remote file/media URLs by appending links to the DM text.
 - Local file paths and in-memory binary uploads are intentionally rejected until the media upload flow is live-tested.
 - `fetch_message/3`, `fetch_messages/2`, and `delete_message/3` use the XDK Direct Messages API.
+- `fetch_messages/2` reads a numeric user id room from the participant history endpoint and a `conversation:` room from the conversation endpoint. It returns only message events.
 - `open_dm/2` returns the numeric user id as a sendable DM room.
 - Account Activity webhooks verify CRC and POST signatures, parse DM events, and route through `Jido.Chat.process_event/4`.
 
