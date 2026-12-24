@@ -36,6 +36,12 @@ defmodule Jido.Chat.X.Transport.XdkClient do
     Xdk.DirectMessages.get_events_by_conversation_id(client, conversation_id, query_opts(opts))
   end
 
+  @impl true
+  def fetch_participant_messages(participant_id, opts) do
+    client = client!(opts)
+    Xdk.DirectMessages.get_events_by_participant_id(client, participant_id, query_opts(opts))
+  end
+
   defp query_opts(opts) do
     opts
     |> Keyword.take([
