@@ -266,6 +266,63 @@ defmodule Jido.Chat.X.AdapterTest do
     assert_received {:x_message, ^incoming}
   end
 
+  test "marks echoes of the account's own DMs and does not route them" do
+    echo =
+      account_activity_event()
+      |> Map.put("id", "evt-echo")
+      |> put_in(["message_create", "target"], %{"recipient_id" => "456"})
+
+    reply =
+      account_activity_event()
+      |> Map.put("id", "evt-reply")
+      |> put_in(["message_create", "sender_id"], "456")
+
+    assert {:ok, incoming} =
+             Adapter.transform_incoming(%{"dm_event" => echo, "for_user_id" => "123"})
+
+    assert incoming.author.is_me
+    assert incoming.external_room_id == "conversation:456"
+
+    assert {:ok, other} =
+             Adapter.transform_incoming(%{"dm_event" => reply, "for_user_id" => "123"})
+
+    refute other.author.is_me
+    assert other.external_room_id == "conversation:456"
+
+    secret = "x-secret"
+
+    chat =
+      Chat.new(user_name: "jido", adapters: %{x: Adapter})
+      |> Chat.on_new_message(~r/hello/, fn _thread, incoming ->
+        send(self(), {:x_message, incoming.external_message_id})
+      end)
+
+    echo_only = %{"for_user_id" => "123", "direct_message_events" => [echo]}
+    raw = Jason.encode!(echo_only)
+
+    assert {:ok, _chat, %{external_message_id: nil, metadata: %{event_type: :noop}}} =
+             Adapter.handle_webhook(chat, echo_only,
+               headers: %{"x-twitter-webhooks-signature" => x_signature(secret, raw)},
+               raw_body: raw,
+               consumer_secret: secret
+             )
+
+    refute_received {:x_message, _}
+
+    mixed = %{"for_user_id" => "123", "direct_message_events" => [echo, reply]}
+    raw = Jason.encode!(mixed)
+
+    assert {:ok, _chat, %{external_message_id: "evt-reply"}} =
+             Adapter.handle_webhook(chat, mixed,
+               headers: %{"x-twitter-webhooks-signature" => x_signature(secret, raw)},
+               raw_body: raw,
+               consumer_secret: secret
+             )
+
+    assert_received {:x_message, "evt-reply"}
+    refute_received {:x_message, "evt-echo"}
+  end
+
   defp account_activity_event do
     %{
       "type" => "message_create",
