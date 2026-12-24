@@ -1,0 +1,1 @@
+["lib/jido_chat_x.ex", "lib/jido_chat_x/adapter.ex", "lib/jido_chat_x/operations.ex", "lib/jido_chat_x/normalizer.ex", "lib/jido_chat_x/transport.ex", "lib/jido_chat_x/transport/xdk_client.ex", "test/jido/chat/x/adapter_test.exs", "test/jido/chat/x/transport/xdk_client_test.exs"]
