@@ -4,6 +4,8 @@ defmodule Jido.Chat.X.Normalizer do
   alias Jido.Chat.{Client, Delivery}
   alias Jido.Chat.Signal.{Identity, MessageReceived, NormalizationFailed, Policy}
 
+  @spec normalize(Client.t() | term(), term()) ::
+          {:ok, Delivery.t()} | {:error, Jido.Chat.Errors.Contract.t()}
   def normalize(%Client{} = client, input) when is_map(input) or is_list(input) do
     events = inputs(input)
     delivery_id = "x:" <> digest({client.id, Enum.map(events, &event_key/1)})
